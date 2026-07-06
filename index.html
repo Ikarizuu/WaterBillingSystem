@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Water Billing System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #ffffff;
+            color: #ffffff;
+            padding: 30px 20px;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .container {
+            width: 100%;
+            margin: 0 auto;
+            max-width: 500px;
+            background: #145ec0;
+            padding: 32px;
+            border-radius: 20px;
+            border: 3px solid var(--primary);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.418), 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        }
+
+        h1 {
+            color: #ffffff;
+            font-size: 24px;
+            text-align: center;
+            margin-bottom: 25px;
+            font-style: bold;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cccccc;
+            border-radius: 4px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: #145ec0;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            background: #ffffff;
+            color: #145ec0;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #cccccc;
+            color: #0e458d;
+        }
+
+        .counter-box {
+            margin-top: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .output-area {
+            margin-top: 20px;
+            padding: 15px;
+            background: #ffffff;
+            border: 1px solid #ffffff;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .receipt-text {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 15px;
+            color: #000000;
+            white-space: pre-wrap;
+            line-height: 1.4;
+        }
+
+        .status-msg {
+            text-align: center;
+            font-size: 12px;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1 id="main-title">Water Billing Statement</h1>
+
+        <form id="billingForm" onsubmit="event.preventDefault();">
+            <div class="form-group">
+                <label for="customerName">Customer Name</label>
+                <input type="text" id="customerName" class="form-control" placeholder="Enter name">
+            </div>
+
+            <div class="form-group">
+                <label for="consumption">Water Consumption (Cubic Meter)</label>
+                <input type="number" id="consumption" class="form-control" placeholder="Enter cubic meters" min="0"
+                    step="any">
+            </div>
+
+            <div class="form-group">
+                <label for="customerType">Customer Type</label>
+                <select id="customerType">
+                    <option value="Regular">Regular</option>
+                    <option value="Senior Citizen">Senior Citizen</option>
+                    <option value="Solo Parent">Solo Parent</option>
+                </select>
+            </div>
+
+            <button type="button" onclick="generateBillStatement()">Generate Bill</button>
+            <div id="syncStatus" class="status-msg"></div>
+        </form>
+
+        <div class="counter-box">
+            Transactions Processed : <span id="transactionCount">0</span>
+        </div>
+
+        <div id="billingOutput" class="output-area"></div>
+    </div>
+    <script>
+        const INTERFACE_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwrx-SF14y2joN20Sz-8FKOguGPnjnK-CMFamc-3f0Ggy1Dg-k8xdzd4PDsj2nIfVPDIA/exec";
+        let processedCount = 0;
+
+        function generateBillStatement() {
+            const nameInput = document.getElementById("customerName");
+            const consumptionInput = document.getElementById("consumption");
+            const typeSelect = document.getElementById("customerType");
+
+            const customerName = nameInput.value.trim();
+            const consumption = parseFloat(consumptionInput.value);
+            const customerType = typeSelect.value;
+
+            //input validation
+            if (customerName === "" || isNaN(consumption) || consumption < 0) {
+                alert("Please input a valid customer name and positive water consumption metric.");
+                return;
+            }
+
+            let costPerCubic = 0;
+            if (consumption <= 20) {
+                costPerCubic = 25.00;
+            } else if (consumption <= 40) {
+                costPerCubic = 35.00;
+            } else if (consumption <= 60) {
+                costPerCubic = 45.00;
+            } else {
+                costPerCubic = 60.00;
+            }
+
+            let initialGrossAmount = consumption * costPerCubic;
+
+            //discount
+            let structuralDiscountPercentage = 0;
+            if (customerType === "Senior Citizen") {
+                structuralDiscountPercentage = 0.25;
+            } else if (customerType === "Solo Parent") {
+                structuralDiscountPercentage = 0.15;
+            } else {
+                structuralDiscountPercentage = 0.00;
+            }
+
+            let runningDiscountTotal = initialGrossAmount * structuralDiscountPercentage;
+            let finalNetBillObligation = initialGrossAmount - runningDiscountTotal;
+
+            processedCount++;
+            document.getElementById("transactionCount").textContent = processedCount;
+
+            const outputDisplayBoard = document.getElementById("billingOutput");
+            outputDisplayBoard.style.display = "block";
+
+            outputDisplayBoard.innerHTML = `
+            <div class="receipt-text">==============================
+WATER BILLING
+==============================
+
+Customer Name: ${customerName}
+Customer Type: ${customerType}
+Water Usage  : ${consumption} cu.m
+Rate         : P${costPerCubic.toFixed(2)}/cu.m
+------------------------------
+Amount       : P${initialGrossAmount.toFixed(2)}
+Discount     : P${runningDiscountTotal.toFixed(2)}
+------------------------------
+TOTAL BILL   : P${finalNetBillObligation.toFixed(2)}
+==============================</div>
+        `;
+
+            const elementInputFields = document.querySelectorAll(".form-control");
+            elementInputFields.forEach(field => field.style.backgroundColor = "#f0fdf4");
+
+            //checklist validation sequence loop
+            let analysisMarkerList = [1, 2, 3];
+            for (let index = 0; index < analysisMarkerList.length; index++) {
+                console.log("Processing validation phase marker node: " + analysisMarkerList[index]);
+            }
+
+            //database sync
+            dispatchRowToCloudSheets(customerName, consumption, customerType, costPerCubic, initialGrossAmount, runningDiscountTotal, finalNetBillObligation);
+        }
+
+        function dispatchRowToCloudSheets(name, usage, type, rate, gross, disc, net) {
+            const logElement = document.getElementById("syncStatus");
+            if (INTERFACE_WEBHOOK_URL.includes("YOUR_APPS_SCRIPT")) {
+                logElement.textContent = "Local compilation success. Deploy Apps Script to save cloud records.";
+                logElement.style.color = "#d97706";
+                return;
+            }
+
+            logElement.textContent = "Checking availability...";
+            logElement.style.color = "#ffffff";
+
+            const URL_REST_STREAM = `${INTERFACE_WEBHOOK_URL}?name=${encodeURIComponent(name)}&usage=${usage}&type=${encodeURIComponent(type)}&rate=${rate}&gross=${gross}&disc=${disc}&net=${net}`;
+
+            fetch(URL_REST_STREAM, { method: "GET", mode: "no-cors" })
+                .then(() => {
+                    logElement.textContent = "Transaction synchronized.";
+                    logElement.style.color = "#ffffff";
+                })
+                .catch(error => {
+                    logElement.textContent = "Transmission fault occurred.";
+                    logElement.style.color = "#ffffff";
+                    console.error(error);
+                });
+        }
+    </script>
+</body>
+
+</html>
